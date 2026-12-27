@@ -25,3 +25,56 @@ export function isObscuredByLayer(target: BoxRect, layer: BoxRect): boolean {
     target.bottom <= layer.bottom
   );
 }
+
+// Returns true when `target` is actually hidden behind `layerEl` (not inside an open popover or
+// top-layer dialog sitting above the panel).
+export function isElementObscuredByLayer(target: HTMLElement, layerEl: HTMLElement): boolean {
+  if (target.closest('[popover]:popover-open, dialog[open]')) {
+    return false;
+  }
+  const tRect = target.getBoundingClientRect();
+  const lRect = layerEl.getBoundingClientRect();
+  if (!isObscuredByLayer(tRect, lRect)) {
+    return false;
+  }
+  if (typeof document.elementFromPoint === 'function') {
+    const cx = tRect.left + tRect.width / 2;
+    const cy = tRect.top + tRect.height / 2;
+    const topEl = document.elementFromPoint(cx, cy);
+    if (topEl && (target === topEl || target.contains(topEl) || topEl.contains(target))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Finds the next (or previous) focusable element in DOM order that is not obscured by `layerEl`.
+export function findNextVisibleFocusable(
+  current: HTMLElement,
+  layerEl: HTMLElement,
+  backwards: boolean,
+): HTMLElement | null {
+  const all = Array.from(document.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+  const idx = all.indexOf(current);
+  if (idx === -1) {
+    return null;
+  }
+  const step = backwards ? -1 : 1;
+  for (let i = idx + step; i >= 0 && i < all.length; i += step) {
+    const candidate = all[i];
+    if (layerEl.contains(candidate)) {
+      continue;
+    }
+    const rect = candidate.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      continue;
+    }
+    if (!isElementObscuredByLayer(candidate, layerEl)) {
+      return candidate;
+    }
+  }
+  return null;
+}

@@ -14,7 +14,7 @@ import { escapeOwnedElsewhere } from './escapeOwner.ts';
 import { COVERS_SCREEN, pointsByTouch, useMediaQuery } from './mediaQuery.ts';
 import { isImeKey } from './inputMethod.ts';
 import { useCoveringLayer } from './pageLock.ts';
-import { isObscuredByLayer } from './obscuredFocus.ts';
+import { isElementObscuredByLayer, findNextVisibleFocusable } from './obscuredFocus.ts';
 import { useTopLayer } from './topLayer.ts';
 import { keepOpen, reopens } from '../savedConversation.ts';
 import type { AiOverlayProps } from './types.ts';
@@ -139,18 +139,38 @@ export function useOverlay(props: AiOverlayProps, cover: OverlayCover, kept: Kep
     if (!open || covers) {
       return undefined;
     }
+    let lastShiftTab = false;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') {
+        lastShiftTab = event.shiftKey;
+      }
+    };
+    const guardFocus = (target: HTMLElement, layerEl: HTMLElement) => {
+      if (!isElementObscuredByLayer(target, layerEl)) {
+        return;
+      }
+      const next = findNextVisibleFocusable(target, layerEl, lastShiftTab);
+      (next ?? fieldRef.current ?? layerEl).focus();
+    };
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target;
       const layerEl = layerRef.current;
       if (!(target instanceof HTMLElement) || !layerEl || layerEl.contains(target)) {
         return;
       }
-      if (isObscuredByLayer(target.getBoundingClientRect(), layerEl.getBoundingClientRect())) {
-        (fieldRef.current ?? layerEl).focus();
-      }
+      guardFocus(target, layerEl);
+      requestAnimationFrame(() => {
+        if (document.activeElement === target) {
+          guardFocus(target, layerEl);
+        }
+      });
     };
+    document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('focusin', onFocusIn);
-    return () => document.removeEventListener('focusin', onFocusIn);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('focusin', onFocusIn);
+    };
   }, [open, covers, layerRef, fieldRef]);
   const layer = useMemo(() => ({ shown: open, watched }), [open, watched]);
   return { open, show, close, toggle, layerRef, fieldRef, launcherRef, titleId, layerId, layer };
