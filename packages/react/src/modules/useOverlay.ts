@@ -140,17 +140,28 @@ export function useOverlay(props: AiOverlayProps, cover: OverlayCover, kept: Kep
       return undefined;
     }
     let lastShiftTab = false;
+    let lastTabAt = 0;
+    let guarding = false;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Tab') {
         lastShiftTab = event.shiftKey;
+        lastTabAt = Date.now();
       }
     };
     const guardFocus = (target: HTMLElement, layerEl: HTMLElement) => {
+      if (guarding || Date.now() - lastTabAt > 250) {
+        return;
+      }
       if (!isElementObscuredByLayer(target, layerEl)) {
         return;
       }
-      const next = findNextVisibleFocusable(target, layerEl, lastShiftTab);
-      (next ?? fieldRef.current ?? layerEl).focus();
+      guarding = true;
+      try {
+        const next = findNextVisibleFocusable(target, layerEl, lastShiftTab);
+        (next ?? fieldRef.current ?? layerEl).focus();
+      } finally {
+        guarding = false;
+      }
     };
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target;

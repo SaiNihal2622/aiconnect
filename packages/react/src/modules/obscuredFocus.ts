@@ -48,24 +48,30 @@ export function isElementObscuredByLayer(target: HTMLElement, layerEl: HTMLEleme
   return true;
 }
 
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
 
 // Finds the next (or previous) focusable element in DOM order that is not obscured by `layerEl`.
+// Uses compareDocumentPosition so controls not in FOCUSABLE_SELECTOR (e.g. <summary>) still work.
 export function findNextVisibleFocusable(
   current: HTMLElement,
   layerEl: HTMLElement,
   backwards: boolean,
 ): HTMLElement | null {
   const all = Array.from(document.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
-  const idx = all.indexOf(current);
-  if (idx === -1) {
-    return null;
-  }
-  const step = backwards ? -1 : 1;
-  for (let i = idx + step; i >= 0 && i < all.length; i += step) {
-    const candidate = all[i];
-    if (layerEl.contains(candidate)) {
+  const candidates = backwards ? all.slice().reverse() : all;
+  const flag = backwards ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+  for (const candidate of candidates) {
+    if (candidate === current || layerEl.contains(candidate)) {
+      continue;
+    }
+    if ((current.compareDocumentPosition(candidate) & flag) === 0) {
       continue;
     }
     const rect = candidate.getBoundingClientRect();
