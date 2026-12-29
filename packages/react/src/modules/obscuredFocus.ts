@@ -29,7 +29,7 @@ export function isObscuredByLayer(target: BoxRect, layer: BoxRect): boolean {
 // Returns true when `target` is actually hidden behind `layerEl` (not inside an open popover or
 // top-layer dialog sitting above the panel).
 export function isElementObscuredByLayer(target: HTMLElement, layerEl: HTMLElement): boolean {
-  if (target.closest('[popover]:popover-open, dialog[open]')) {
+  if (target.closest('[popover]:popover-open, dialog[open], .offcanvas.show, [aria-modal="true"], [role="dialog"]')) {
     return false;
   }
   const tRect = target.getBoundingClientRect();
@@ -54,6 +54,11 @@ const FOCUSABLE_SELECTOR = [
   'input:not([disabled])',
   'select:not([disabled])',
   'textarea:not([disabled])',
+  'summary',
+  'iframe',
+  'video[controls]',
+  'audio[controls]',
+  '[contenteditable]:not([contenteditable="false"])',
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
